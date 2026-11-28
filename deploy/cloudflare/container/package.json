@@ -1,0 +1,8 @@
+{
+  "name": "xsh-mcp-container",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "mcp-proxy": "6.11.1"
+  }
+}
