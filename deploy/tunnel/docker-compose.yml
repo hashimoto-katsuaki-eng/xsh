@@ -1,0 +1,37 @@
+services:
+  xsh-mcp:
+    build: .
+    restart: unless-stopped
+    environment:
+      X_AUTH_TOKEN: ${X_AUTH_TOKEN:?X_AUTH_TOKEN is required}
+      X_CT0: ${X_CT0:?X_CT0 is required}
+    expose:
+      - "8080"
+    healthcheck:
+      test:
+        [
+          "CMD-SHELL",
+          "node -e \"fetch('http://127.0.0.1:8080/ping').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))\"",
+        ]
+      interval: 30s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+    networks:
+      - xsh-mcp
+
+  cloudflared:
+    image: cloudflare/cloudflared:2026.11.2
+    restart: unless-stopped
+    command: tunnel --no-autoupdate run
+    environment:
+      TUNNEL_TOKEN: ${TUNNEL_TOKEN:?TUNNEL_TOKEN is required}
+    depends_on:
+      xsh-mcp:
+        condition: service_healthy
+    networks:
+      - xsh-mcp
+
+networks:
+  xsh-mcp:
+    driver: bridge
