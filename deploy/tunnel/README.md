@@ -32,7 +32,23 @@ MCP client / Cloudflare MCP Portal
   - xsh上流: `xsh-mcp.<your-domain>`
   - MCP Portal: `mcp.<your-domain>`
 
-ドメインをまだ持っていない場合は、既存ドメインをCloudflare DNSへ移管するのが確実です。`eu.org` などの無料ドメインをNS delegationして使う方法もありますが、審査・信頼性・運用面で既存ドメインより劣ります。
+ドメインをまだ持っていない場合は、既存ドメインをCloudflare DNSへ移管するのが確実です。無料で用意する場合は、Public Suffix Listに入っていてNS delegationできる次のような選択肢があります。
+
+- DigitalPlat FreeDomainの `.dpdns.org` / `.qzz.io` / `.us.kg` / `.xx.kg`: 比較的早く使えますが、無料提供者の運用・審査・利用規約に依存します
+- `eu.org`: 実績は長い一方、人工審査で数日〜数週間かかることがあります
+
+いずれも無料ドメインなので、重要な本番用途ではなく個人の実験用途向けです。
+
+### Raspberry Piでの前提
+
+Raspberry Pi 4/5と64bit Raspberry Pi OSを推奨します。Docker未導入なら、公式の手順でDocker EngineとDocker Compose pluginを入れてください。簡単な初期化例:
+
+```sh
+curl -fsSL https://get.docker.com | sh
+sudo usermod -aG docker "$USER"
+```
+
+再ログイン後に `docker version` と `docker compose version` が動けば十分です。container imageはmulti-arch base imageからbuildするため、Pi上でarm64向けにbuildされます。
 
 ## 1. Cloudflare Tunnelを作成
 
