@@ -39,6 +39,18 @@ MCP client / Cloudflare MCP Portal
 
 いずれも無料ドメインなので、重要な本番用途ではなく個人の実験用途向けです。
 
+#### eu.orgを使う場合の順序
+
+1. 4文字以上の希望名を決めます（例: `<your-name>.eu.org`）
+2. Cloudflareダッシュボードで **Onboard a domain** から `<your-name>.eu.org` を追加し、Free planを選びます
+3. Cloudflareが割り当てた2つのnameserverを控えます
+4. [nic.eu.org](https://nic.eu.org/)でアカウント作成・メール認証を行います
+5. `<your-name>.eu.org` を申請し、nameserverにはCloudflareの2件を入れます
+6. eu.org側の承認とDNS delegationを待ちます
+7. Cloudflare側のstatusがActiveになったら、TunnelやPortalのDNS recordを作成できます
+
+eu.orgはNS delegationだけを提供します。A/CNAMEなどの通常recordはCloudflare側で管理します。
+
 ### Raspberry Piでの前提
 
 Raspberry Pi 4/5と64bit Raspberry Pi OSを推奨します。Docker未導入なら、公式の手順でDocker EngineとDocker Compose pluginを入れてください。簡単な初期化例:
