@@ -53,14 +53,42 @@ eu.orgはNS delegationだけを提供します。A/CNAMEなどの通常recordは
 
 ### Raspberry Piでの前提
 
-Raspberry Pi 4/5と64bit Raspberry Pi OSを推奨します。Docker未導入なら、公式の手順でDocker EngineとDocker Compose pluginを入れてください。簡単な初期化例:
+Raspberry Pi 5と64bit Raspberry Pi OSを推奨します。xsh本体は軽いので実行だけなら1GBでも動く想定ですが、Pi上でimageをbuildする場合は2GB以上を推奨します。既存PC/Macでarm64 imageを事前buildしてPiへコピーするなら、1GBモデルでも運用しやすいです。
+
+必要な周辺機器:
+
+- 対応するUSB-C電源
+- 32GB以上のmicroSDカード
+- 放熱用のケースまたはヒートシンク
+
+Docker未導入なら、公式の手順でDocker EngineとDocker Compose pluginを入れてください。簡単な初期化例:
 
 ```sh
 curl -fsSL https://get.docker.com | sh
 sudo usermod -aG docker "$USER"
 ```
 
-再ログイン後に `docker version` と `docker compose version` が動けば十分です。container imageはmulti-arch base imageからbuildするため、Pi上でarm64向けにbuildされます。
+再ログイン後に `docker version` と `docker compose version` が動けば十分です。container imageはmulti-arch base imageからbuildするため、Pi上でbuildすればarm64向けになります。
+
+#### 既存PC/Macでarm64 imageを事前buildする場合
+
+Pi上でのbuild時間とメモリ使用量を減らせます。PC/Mac側で次を実行します。
+
+```sh
+git clone https://github.com/hashimoto-katsuaki-eng/xsh.git
+cd xsh/deploy/tunnel
+docker buildx build --platform linux/arm64 -t xsh-mcp:latest --load .
+docker save xsh-mcp:latest | gzip > xsh-mcp-arm64.tar.gz
+scp xsh-mcp-arm64.tar.gz pi@<pi-address>:/home/pi/
+```
+
+Pi側でloadします。
+
+```sh
+gunzip -c /home/pi/xsh-mcp-arm64.tar.gz | docker load
+```
+
+この場合も `deploy/tunnel/docker-compose.yml` と `.env` はPi側に必要です。imageが既にあれば、`docker compose up -d` はbuild済みimageを使います。`--build` を付けるとPi上で再buildします。
 
 ## 1. Cloudflare Tunnelを作成
 
