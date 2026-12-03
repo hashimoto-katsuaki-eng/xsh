@@ -196,8 +196,15 @@ AIやcronなどの非対話型clientから呼ぶ場合は、Cloudflare Accessの
 worker側の確認例:
 
 ```sh
-curl 'https://xsh-worker.<your-domain>/digest'
-curl 'https://xsh-worker.<your-domain>/events?since=0&limit=20'
+curl \
+  -H "CF-Access-Client-Id: $CF_ACCESS_CLIENT_ID" \
+  -H "CF-Access-Client-Secret: $CF_ACCESS_CLIENT_SECRET" \
+  'https://xsh-worker.<your-domain>/digest'
+
+curl \
+  -H "CF-Access-Client-Id: $CF_ACCESS_CLIENT_ID" \
+  -H "CF-Access-Client-Secret: $CF_ACCESS_CLIENT_SECRET" \
+  'https://xsh-worker.<your-domain>/events?since=0&limit=20'
 ```
 
 `/events` の応答にある `next_since` を保存し、次回は `since=<next_since>` で呼ぶと新着差分だけを取得できます。`has_more: true` の場合は同じ手順でもう1ページ読んでください。`truncated: true` の場合は保持windowより古いイベントを要求しているため、NDJSON側の全量ログかstateを使って再同期してください。
