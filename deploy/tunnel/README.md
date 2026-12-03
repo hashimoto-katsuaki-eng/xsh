@@ -150,7 +150,9 @@ docker compose logs -f
 docker compose --profile worker up -d --build
 ```
 
-workerは通知を `/data/worker/notifications-state.json` と `/data/worker/notifications.ndjson` を含むDocker volumeへ保存します。container network内からは次で確認できます。
+workerは通知を `/data/worker/notifications-state.json` と `/data/worker/notifications.ndjson` を含むDocker volumeへ保存します。既定では `notifications` を監視します。検索や特定ユーザーを監視したい場合は `docker-compose.yml` の `command` を例えば `worker`, `search`, `<query>` や `worker`, `user`, `<handle>` に変えてください。state/eventsファイル名もsourceごとに分けてください。
+
+container network内からは次で確認できます。
 
 ```sh
 docker compose exec xsh-worker node -e "fetch('http://127.0.0.1:8081/digest').then(async r=>console.log(await r.text()))"
