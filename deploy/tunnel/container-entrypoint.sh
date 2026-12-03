@@ -2,7 +2,7 @@
 set -eu
 
 if [ -z "${X_AUTH_TOKEN:-}" ] || [ -z "${X_CT0:-}" ]; then
-  echo "X_AUTH_TOKEN and X_CT0 must be provided as Worker secrets" >&2
+  echo "X_AUTH_TOKEN and X_CT0 must be provided as environment variables" >&2
   exit 1
 fi
 

@@ -1,6 +1,6 @@
-# xsh を既存マシン + Cloudflare Tunnel で HTTP/SSE MCP としてホストする
+# xsh MCPと常駐workerを既存マシン + Cloudflare Tunnelでホストする
 
-このディレクトリは、stdio専用の `xsh mcp` を既存の常時稼働マシン上でStreamable HTTP (`/mcp`) / SSE (`/sse`) のMCPサーバーとして動かし、Cloudflare Tunnel経由で安全に公開するための構成です。Cloudflare Workers PaidやContainersは不要です。
+このディレクトリは、stdio専用の `xsh mcp` を既存の常時稼働マシン上でStreamable HTTP (`/mcp`) / SSE (`/sse`) のMCPサーバーとして動かし、Cloudflare Tunnel経由で安全に公開するための構成です。optionalの `xsh worker` を有効にすると、通知監視を常駐化し、AI側には差分だけを返せます。Cloudflare Workers PaidやContainersは不要です。
 
 ## 構成
 
@@ -12,9 +12,18 @@ MCP client / Cloudflare MCP Portal
   -> cloudflared container
   -> xsh-mcp container (mcp-proxy)
   -> xsh mcp (stdio)
+
+optional consumer
+  -> https://xsh-worker.<your-domain>/events?since=<seq>
+  -> Cloudflare Access
+  -> Cloudflare Tunnel
+  -> xsh-worker container
+  -> xsh worker notifications (state + NDJSON volume)
 ```
 
 `xsh-mcp` containerはホストのポートへ公開されず、同じDocker network内の `cloudflared` からだけ到達できます。外部認証はCloudflare Accessに集約します。
+
+optionalの `xsh-worker` は、AIがMCPでXを直接ポーリングする代わりに、通知を常駐workerへ集めて差分だけ返すための構成です。`/digest` と `/events?since=<seq>` を返します。worker API自体には認証がないので、外部公開する場合も必ずCloudflare Accessで保護してください。
 
 ## 前提
 
@@ -28,9 +37,10 @@ MCP client / Cloudflare MCP Portal
 
 - Cloudflare Free planで利用中のドメイン（例: `example.com`）
 - Zero Trust organization（Free planで可）
-- 上記ドメイン上で使う2つのhostname
+- 上記ドメイン上で使うhostname
   - xsh上流: `xsh-mcp.<your-domain>`
   - MCP Portal: `mcp.<your-domain>`
+  - worker APIを外部から使う場合のみ: `xsh-worker.<your-domain>`
 
 ドメインをまだ持っていない場合は、既存ドメインをCloudflare DNSへ移管するのが確実です。無料で用意する場合は、Public Suffix Listに入っていてNS delegationできる次のような選択肢があります。
 
@@ -76,8 +86,8 @@ Pi上でのbuild時間とメモリ使用量を減らせます。PC/Mac側で次�
 
 ```sh
 git clone https://github.com/hashimoto-katsuaki-eng/xsh.git
-cd xsh/deploy/tunnel
-docker buildx build --platform linux/arm64 -t xsh-mcp:latest --load .
+cd xsh
+docker buildx build --platform linux/arm64 -f deploy/tunnel/Dockerfile -t xsh-mcp:latest --load .
 docker save xsh-mcp:latest | gzip > xsh-mcp-arm64.tar.gz
 scp xsh-mcp-arm64.tar.gz pi@<pi-address>:/home/pi/
 ```
@@ -101,8 +111,13 @@ gunzip -c /home/pi/xsh-mcp-arm64.tar.gz | docker load
    - Domain: `<your-domain>`
    - Service type: `HTTP`
    - URL: `xsh-mcp:8080`
+6. worker APIを外部から使う場合は、同じTunnelに2つ目のPublic hostnameを追加します
+   - Subdomain: `xsh-worker`
+   - Domain: `<your-domain>`
+   - Service type: `HTTP`
+   - URL: `xsh-worker:8081`
 
-`xsh-mcp` はホスト名ではなく、docker-compose内のservice名です。`cloudflared` containerから名前解決されます。
+`xsh-mcp` と `xsh-worker` はホスト名ではなく、docker-compose内のservice名です。`cloudflared` containerから名前解決されます。workerを使わない場合は2つ目のhostnameは不要です。
 
 ## 2. 常時稼働マシンに配置
 
@@ -121,12 +136,24 @@ X_CT0=<Xのct0>
 TUNNEL_TOKEN=<Cloudflare Tunnelのconnector token>
 ```
 
-起動します。
+MCPだけを起動します。
 
 ```sh
 docker compose up -d --build
 docker compose ps
 docker compose logs -f
+```
+
+通知監視workerも一緒に起動する場合はprofileを有効にします。
+
+```sh
+docker compose --profile worker up -d --build
+```
+
+workerは通知を `/data/worker/notifications-state.json` と `/data/worker/notifications.ndjson` を含むDocker volumeへ保存します。container network内からは次で確認できます。
+
+```sh
+docker compose exec xsh-worker node -e "fetch('http://127.0.0.1:8081/digest').then(async r=>console.log(await r.text()))"
 ```
 
 container内部のhealth checkでは `/ping` を確認しています。手動確認は次でできます。
@@ -159,6 +186,19 @@ https://mcp.<your-domain>/servers-callback
 - Grant session duration: `1w` または `2w`
 
 これで、未認証の外部クライアントはCloudflare Accessで止められます。Tunnel外からcontainerへ直接到達する経路は作らないでください。
+
+worker APIを外部から使う場合は、`xsh-worker.<your-domain>` にも同じ利用者だけをAllowするself-hosted applicationを作ってください。workerには通知本文や投稿本文が入るため、AccessなしのPublic hostnameを作らないでください。
+
+AIやcronなどの非対話型clientから呼ぶ場合は、Cloudflare Accessのservice tokenを発行し、`CF-Access-Client-Id` / `CF-Access-Client-Secret` headerで認証する構成にしてください。service tokenは強い認証情報なのでGitへコミットせず、利用側のsecret管理に入れます。
+
+worker側の確認例:
+
+```sh
+curl 'https://xsh-worker.<your-domain>/digest'
+curl 'https://xsh-worker.<your-domain>/events?since=0&limit=20'
+```
+
+`/events` の応答にある `next_since` を保存し、次回は `since=<next_since>` で呼ぶと新着差分だけを取得できます。`has_more: true` の場合は同じ手順でもう1ページ読んでください。`truncated: true` の場合は保持windowより古いイベントを要求しているため、NDJSON側の全量ログかstateを使って再同期してください。
 
 ## 4. MCP Portalへ登録
 
@@ -203,6 +243,7 @@ docker compose restart
 # ログ確認
 docker compose logs -f xsh-mcp
 docker compose logs -f cloudflared
+docker compose logs -f xsh-worker   # worker profileを使う場合
 
 # 停止
 docker compose down
@@ -217,6 +258,7 @@ XのCookieが失効した場合は `.env` を更新して `docker compose up -d`
 ## 注意
 
 - `.env` にはXアカウントを操作できる強い認証情報が入ります。Gitへコミットしないでください
-- マシンがスリープ・停止・ネットワーク切断するとMCPも使えません
+- マシンがスリープ・停止・ネットワーク切断するとMCPとworkerも使えません
+- workerのstateとNDJSONには通知本文などが入ります。volumeの保管場所とバックアップ方針を決めてください
 - Tunnel tokenも公開先を作れる強い認証情報です。`.env` の権限は `600` にしてください
 - `mcp-proxy` は `/mcp` (Streamable HTTP) と `/sse` (legacy SSE) を公開しますが、Cloudflare MCP Portalには `/mcp` を登録してください
