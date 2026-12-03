@@ -22,6 +22,9 @@ RUN cd /opt/xsh-mcp \
   && npm cache clean --force
 
 FROM node:22-bookworm-slim
+RUN apt-get update \
+  && apt-get install -y --no-install-recommends ca-certificates \
+  && rm -rf /var/lib/apt/lists/*
 COPY --from=node-deps /opt/xsh-mcp /opt/xsh-mcp
 COPY --from=build /out/xsh /usr/local/bin/xsh
 COPY deploy/tunnel/container-entrypoint.sh /usr/local/bin/xsh-mcp-entrypoint
