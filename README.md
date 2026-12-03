@@ -33,6 +33,7 @@ your browser session, so you do not need an API key.
   - [Compose Thread](#compose-thread)
   - [Export](#export)
   - [Batch Operations](#batch-operations)
+  - [Persistent Worker](#persistent-worker)
   - [Character Count](#character-count)
 - [Output Formats](#output-formats)
 - [MCP Server](#mcp-server)
@@ -49,6 +50,7 @@ your browser session, so you do not need an API key.
 - An MCP server for Claude, Cursor, and other MCP clients
 - Multiple accounts, with commands to switch between them
 - JSON, YAML, and compact output for scripts and agents
+- A persistent worker that caches new events and serves compact deltas over HTTP
 - GraphQL endpoint discovery from authenticated X.com bundles
 - Tweet publishing with up to four images, plus media downloads
 - Commands for tweets, DMs, lists, bookmarks, jobs, trends, scheduled posts, and relationships
@@ -528,6 +530,51 @@ xsh users <handle1> <handle2> <handle3>
 # Fetch multiple profiles by numeric user ID
 xsh users --id 44196397 --id 783214
 ```
+
+---
+
+### Persistent Worker
+
+`xsh worker` is the resident-process counterpart of `xsh stream`. It polls one
+source, deduplicates events across restarts, appends the complete event log as
+NDJSON, and exposes only compact deltas over HTTP. Use it when another program
+or an AI agent should consume new events without repeatedly pulling raw X
+responses into its context.
+
+```bash
+xsh worker notifications \
+  --state-file /var/lib/xsh/notifications-state.json \
+  --events-file /var/lib/xsh/notifications.ndjson \
+  --listen 127.0.0.1:8081 \
+  --interval 60
+
+xsh worker search "xsh" \
+  --state-file /var/lib/xsh/search-state.json \
+  --events-file /var/lib/xsh/search.ndjson \
+  --listen 127.0.0.1:8081
+```
+
+HTTP endpoints:
+
+```bash
+curl http://127.0.0.1:8081/healthz
+curl http://127.0.0.1:8081/digest
+curl 'http://127.0.0.1:8081/events?since=0&limit=100'
+```
+
+`/events` returns events after the supplied sequence number. A consumer can
+store `next_since` and pass it as the next `since`, so unchanged or already
+consumed items stay out of the response. `has_more` means another page is
+available; `latest_seq` is the newest sequence assigned by the worker.
+`truncated: true` means the requested sequence is older than the retained
+in-memory window; the complete NDJSON event file is the durable history. Failed
+polls stay in the worker logs and digest; the worker retries with exponential
+backoff up to fifteen minutes instead of hammering X during an outage or rate
+limit.
+
+The worker API has no built-in authentication. Keep it on localhost or a
+private container network, or put it behind an authenticated reverse proxy such
+as Cloudflare Access.
 
 ---
 

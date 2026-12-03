@@ -62,6 +62,7 @@ func ensureCommandGroups() {
 		"dm":        groupMessages,
 		"analytics": groupAutomation, "count": groupAutomation,
 		"multi": groupAutomation, "stream": groupAutomation,
+		"worker": groupAutomation,
 		"tweets": groupAutomation, "users": groupAutomation,
 		"config": groupSystem, "endpoints": groupSystem,
 		"status": groupSystem, "doctor": groupSystem,

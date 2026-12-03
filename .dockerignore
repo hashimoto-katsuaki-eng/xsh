@@ -1,0 +1,12 @@
+.git
+.gotmp
+dist
+xsh
+xsh.exe
+node_modules
+**/.wrangler
+**/*.log
+.env
+.env.*
+**/.env
+**/.env.*

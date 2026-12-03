@@ -1,0 +1,83 @@
+services:
+  xsh-mcp:
+    build:
+      context: ../..
+      dockerfile: deploy/tunnel/Dockerfile
+    image: xsh-mcp:latest
+    restart: unless-stopped
+    environment:
+      X_AUTH_TOKEN: ${X_AUTH_TOKEN:?X_AUTH_TOKEN is required}
+      X_CT0: ${X_CT0:?X_CT0 is required}
+    expose:
+      - "8080"
+    healthcheck:
+      test:
+        [
+          "CMD-SHELL",
+          "node -e \"fetch('http://127.0.0.1:8080/ping').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))\"",
+        ]
+      interval: 30s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+    networks:
+      - xsh-mcp
+
+  xsh-worker:
+    build:
+      context: ../..
+      dockerfile: deploy/tunnel/Dockerfile
+    image: xsh-mcp:latest
+    profiles: ["worker"]
+    restart: unless-stopped
+    entrypoint: ["/usr/local/bin/xsh"]
+    command:
+      - worker
+      - notifications
+      - --state-file
+      - /data/worker/notifications-state.json
+      - --events-file
+      - /data/worker/notifications.ndjson
+      - --listen
+      - 0.0.0.0:8081
+      - --interval
+      - "60"
+    environment:
+      X_AUTH_TOKEN: ${X_AUTH_TOKEN:?X_AUTH_TOKEN is required}
+      X_CT0: ${X_CT0:?X_CT0 is required}
+      XSH_CONFIG_DIR: /data/config
+    volumes:
+      - xsh-worker-data:/data
+    expose:
+      - "8081"
+    healthcheck:
+      test:
+        [
+          "CMD-SHELL",
+          "node -e \"fetch('http://127.0.0.1:8081/healthz').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))\"",
+        ]
+      interval: 30s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+    networks:
+      - xsh-mcp
+
+  cloudflared:
+    image: cloudflare/cloudflared:2026.11.2
+    restart: unless-stopped
+    command: tunnel --no-autoupdate run
+    environment:
+      TUNNEL_TOKEN: ${TUNNEL_TOKEN:?TUNNEL_TOKEN is required}
+    depends_on:
+      xsh-mcp:
+        condition: service_healthy
+    networks:
+      - xsh-mcp
+
+networks:
+  xsh-mcp:
+    driver: bridge
+
+volumes:
+  xsh-worker-data:

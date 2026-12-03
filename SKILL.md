@@ -18,9 +18,10 @@ Use this guide when an AI agent must read, search, analyze, or act on Twitter/X 
 | One-off command, shell pipeline, export, or cron job | CLI: `xsh ...` |
 | An MCP-capable host needs discoverable typed tools | MCP: `xsh mcp` |
 | Long-running polling into another process | `xsh stream ...` (NDJSON) |
+| Resident monitoring with durable dedupe and delta reads | `xsh worker ...` |
 | Several stored accounts must run the same action | `xsh multi ...` |
 
-The CLI and MCP server use the same local configuration and authenticated account. MCP exposes tools, not every CLI command; use the CLI for communities, Spaces, analytics, stream, compose, endpoint maintenance, and multi-account orchestration.
+The CLI and MCP server use the same local configuration and authenticated account. MCP exposes tools, not every CLI command; use the CLI for communities, Spaces, analytics, stream, worker, compose, endpoint maintenance, and multi-account orchestration.
 
 ## Install and authenticate
 
@@ -100,10 +101,11 @@ xsh export search 'golang' --format csv --output results.csv
 xsh export bookmarks --format md --output bookmarks.md
 xsh export feed --format jsonl --output - | jq -c .
 xsh stream search 'xsh' --interval 30
+xsh worker notifications --state-file /data/state.json --events-file /data/events.ndjson --listen 127.0.0.1:8081
 xsh multi whoami --json
 ```
 
-Supported export formats are `json`, `jsonl`, `csv`, `tsv`, and `md`. `stream` emits one complete JSON object per line; its minimum polling interval is 10 seconds.
+Supported export formats are `json`, `jsonl`, `csv`, `tsv`, and `md`. `stream` emits one complete JSON object per line; its minimum polling interval is 10 seconds. `worker` is the resident monitoring variant: it persists dedupe state, appends NDJSON, and serves `/digest` plus `/events?since=<seq>` so consumers read only compact deltas. The worker API is unauthenticated, so keep it on localhost/private networks or behind an authenticated proxy.
 
 Do not assume one universal JSON envelope: some commands return an array, while paginated commands may return an object with items and cursors. Inspect one real response before writing a filter:
 
