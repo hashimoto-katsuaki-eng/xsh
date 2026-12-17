@@ -21,6 +21,7 @@ var (
 	bookmarksFilter    string
 	bookmarksTopN      int
 	bookmarksThreshold float64
+	bookmarksQuery     string
 )
 
 // tweetCmd represents the tweet command (parent for tweet operations)
@@ -615,7 +616,7 @@ var bookmarksCmd = &cobra.Command{
 		defer client.Close()
 
 		count, _ := cmd.Flags().GetInt("count")
-		response, err := core.GetBookmarks(client, count, "")
+		response, err := core.GetBookmarksWithQuery(client, count, "", bookmarksQuery)
 		if err != nil {
 			fmt.Println(display.Error(fmt.Sprintf("Failed to fetch bookmarks: %v", err)))
 			return nil
@@ -698,6 +699,7 @@ func init() {
 	tweetNoteCmd.Flags().BoolP("force", "f", false, "Skip confirmation (required with --json)")
 	tweetDeleteCmd.Flags().BoolP("force", "f", false, "Skip confirmation")
 	bookmarksCmd.Flags().IntP("count", "n", 20, "Number of tweets")
+	bookmarksCmd.Flags().StringVar(&bookmarksQuery, "query", "", "Bookmark search query (for example: filter:links)")
 	bookmarksCmd.Flags().StringVar(&bookmarksFilter, "filter", "", "Filter: all, top, score")
 	bookmarksCmd.Flags().IntVar(&bookmarksTopN, "top", 10, "Top N for filter mode")
 	bookmarksCmd.Flags().Float64Var(&bookmarksThreshold, "threshold", 0.0, "Score threshold")

@@ -498,12 +498,23 @@ func extractUsersFromTimeline(data map[string]interface{}) ([]*models.User, stri
 	return users, nextCursor, nil
 }
 
-// GetBookmarks fetches bookmarked tweets
+const defaultBookmarkQuery = "a OR e OR i OR o OR u OR t OR s OR n OR r OR l"
+
+// GetBookmarks fetches bookmarked tweets.
 func GetBookmarks(client *XClient, count int, cursor string) (*models.TimelineResponse, error) {
+	return GetBookmarksWithQuery(client, count, cursor, "")
+}
+
+// GetBookmarksWithQuery fetches bookmarked tweets matching a BookmarkSearchTimeline query.
+func GetBookmarksWithQuery(client *XClient, count int, cursor, query string) (*models.TimelineResponse, error) {
+	query = strings.TrimSpace(query)
+	if query == "" {
+		query = defaultBookmarkQuery
+	}
 	variables := map[string]interface{}{
 		"count":                  count,
 		"includePromotedContent": false,
-		"rawQuery":               "a OR e OR i OR o OR u OR t OR s OR n OR r OR l",
+		"rawQuery":               query,
 	}
 	if cursor != "" {
 		variables["cursor"] = cursor

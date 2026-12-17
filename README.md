@@ -342,9 +342,13 @@ xsh social blocked --json --cursor <cursor>
 ### Bookmarks
 
 ```bash
-# View all bookmarks
+# View bookmarks
 xsh bookmarks
 xsh bookmarks --count 50
+
+# View bookmarks matching a BookmarkSearchTimeline query
+xsh bookmarks --query=filter:links
+xsh bookmarks --query=-filter:links
 
 # List bookmark folders
 xsh bookmarks-folders
@@ -509,6 +513,7 @@ xsh export search "golang" --format md --output results.md
 
 # Export bookmarks
 xsh export bookmarks --format json --output bookmarks.json
+xsh export bookmarks --query=filter:links --format json --output linked-bookmarks.json
 
 # Write to stdout
 xsh export feed --format jsonl --output -

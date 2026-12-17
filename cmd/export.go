@@ -139,7 +139,7 @@ var exportBookmarksCmd = &cobra.Command{
 
 		count, _ := cmd.Flags().GetInt("count")
 
-		response, err := core.GetBookmarks(client, count, "")
+		response, err := core.GetBookmarksWithQuery(client, count, "", bookmarksQuery)
 		if err != nil {
 			fmt.Println(display.Error(fmt.Sprintf("Failed to fetch bookmarks: %v", err)))
 			return nil
@@ -304,4 +304,5 @@ func init() {
 
 	// Bookmarks export flags
 	exportBookmarksCmd.Flags().IntP("count", "n", 100, "Number of bookmarks")
+	exportBookmarksCmd.Flags().StringVar(&bookmarksQuery, "query", "", "Bookmark search query (for example: filter:links)")
 }

@@ -171,6 +171,10 @@ func registerReadTools(s *server.MCPServer) {
 			"description": "Number of bookmarks to fetch (max 100)",
 			"default":     20,
 		},
+		"query": map[string]interface{}{
+			"type":        "string",
+			"description": "Bookmark search query (for example: filter:links)",
+		},
 	})
 	s.AddTool(listBookmarksTool, handleListBookmarks)
 }
@@ -387,6 +391,7 @@ func handleListBookmarks(arguments map[string]interface{}) (*mcp.CallToolResult,
 	if c, ok := arguments["count"].(float64); ok {
 		count = c
 	}
+	query, _ := arguments["query"].(string)
 
 	client, err := newRuntimeClient(nil, "", "")
 	if err != nil {
@@ -394,7 +399,7 @@ func handleListBookmarks(arguments map[string]interface{}) (*mcp.CallToolResult,
 	}
 	defer client.Close()
 
-	response, err := core.GetBookmarks(client, int(count), "")
+	response, err := core.GetBookmarksWithQuery(client, int(count), "", query)
 	if err != nil {
 		return errorResult(err), nil
 	}
