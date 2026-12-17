@@ -130,3 +130,34 @@ func TestGetUsersByHandlesUsesScreenNameBatchWhenAvailable(t *testing.T) {
 		t.Fatalf("operation=%q users=%#v", operation, users)
 	}
 }
+
+func TestGetBookmarksWithQueryUsesProvidedQuery(t *testing.T) {
+	tests := []struct {
+		name  string
+		query string
+		want  string
+	}{
+		{name: "provided", query: "filter:links", want: "filter:links"},
+		{name: "default", query: "  ", want: defaultBookmarkQuery},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			var operation string
+			client := &XClient{requestWithOperationHook: func(_, _ string, params, _ map[string]interface{}, _ int, _, op string) (map[string]interface{}, error) {
+				operation = op
+				variables, ok := params["variables"].(map[string]interface{})
+				if !ok || variables["rawQuery"] != tt.want {
+					t.Fatalf("variables = %#v", variables)
+				}
+				return map[string]interface{}{"data": map[string]interface{}{}}, nil
+			}}
+
+			if _, err := GetBookmarksWithQuery(client, 10, "", tt.query); err != nil {
+				t.Fatal(err)
+			}
+			if operation != "BookmarkSearchTimeline" {
+				t.Fatalf("operation = %q, want BookmarkSearchTimeline", operation)
+			}
+		})
+	}
+}
